@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>BST Visualizer</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; }
+        #treeContainer { border: 1px solid #ccc; width: 800px; height: 600px; margin-top: 20px; }
+        #prevTrees { margin-top: 20px; }
+        button { margin-right: 10px; }
+    </style>
+</head>
+<body>
+
+<h1>Binary Search Tree Visualizer</h1>
+
+<!-- Input Form -->
+<form id="inputForm">
+    <label>Enter numbers (comma or space separated): </label>
+    <input type="text" id="numbers" placeholder="e.g., 3,1,4,2" size="40"/>
+    <button type="submit">Build & Visualize</button>
+</form>
+
+<!-- Buttons -->
+<button id="showPrev">Show Previous Trees</button>
+<button id="clearBtn">Clear Tree</button>
+
+<!-- Container for visualization -->
+<div id="treeContainer"></div>
+
+<!-- List of previous trees -->
+<h2>Previous Trees</h2>
+<div id="treeList"></div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+      // Log to confirm script runs after DOM loads
+      console.log('DOM fully loaded');
+       })
+      // Handle building new tree
+      document.getElementById('inputForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const nums = document.getElementById('numbers').value;
+        fetch('/api/process-numbers', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ numbers: nums })
+        })
+        .then(res => res.json())
+        .then(tree => {
+          drawTree(tree);
+        });
+      });
+
+      // Show previous trees
+      document.getElementById('showPrev').addEventListener('click', () => {
+        fetch('/api/previous-trees')
+          .then(res => res.json())
+          .then(trees => {
+            displayTreeList(trees);
+          });
+      });
+
+      // Clear visualization
+      document.getElementById('clearBtn').onclick = () => {
+        console.log('Clear button clicked');
+        // Remove all SVG elements inside container
+        d3.select('#treeContainer').selectAll('*').remove();
+        console.log('Tree container cleared');
+      };
+
+      // Function to draw tree
+      function drawTree(data) {
+        d3.select('#treeContainer').html(''); // clear previous
+        const svg = d3.select('#treeContainer').append('svg')
+          .attr('width', 800)
+          .attr('height', 600);
+        const root = d3.hierarchy(data, d => [d.left, d.right].filter(v => v));
+        const treeLayout = d3.tree().size([780, 580]);
+        treeLayout(root);
+
+        // Draw links
+        svg.selectAll('.link')
+          .data(root.links())
+          .enter()
+          .append('line')
+          .classed('link', true)
+          .attr('x1', d => d.source.x)
+          .attr('y1', d => d.source.y)
+          .attr('x2', d => d.target.x)
+          .attr('y2', d => d.target.y)
+          .attr('stroke', '#555');
+
+        // Draw nodes
+        svg.selectAll('.node')
+          .data(root.descendants())
+          .enter()
+          .append('circle')
+          .classed('node', true)
+          .attr('cx', d => d.x)
+          .attr('cy', d => d.y)
+          .attr('r', 15)
+          .attr('fill', '#69b3a2');
+
+        // Add labels
+        svg.selectAll('.label')
+          .data(root.descendants())
+          .enter()
+          .append('text')
+          .attr('x', d => d.x)
+          .attr('y', d => d.y + 4)
+          .text(d => d.data.value)
+          .attr('text-anchor', 'middle')
+          .attr('font-size', '12px')
+          .attr('fill', 'white');
+      }
+
+       // Display previous trees list with buttons
+function displayTreeList(trees) {
+  const container = document.getElementById('treeList');
+  container.innerHTML = '';
+
+  if (trees.length === 0) {
+    container.innerHTML = '<p>No previous trees saved.</p>';
+    return;
+  }
+
+  trees.forEach(tree => {
+    const btn = document.createElement('button');
+    btn.textContent = 'View Tree #' + tree.id;
+    btn.onclick = () => {
+      // Parse the stored JSON string to object
+      const treeData = JSON.parse(tree.treeJson);
+      drawTree(treeData);
+    };
+    container.appendChild(btn);
+  });
+}
+</script>
+</body>
+</html>
